@@ -48,6 +48,21 @@ const getProfile = asyncHandler(async (req: Request, res: Response) => {
     return sendResponse(res, response);
 });
 
+const register = asyncHandler(async (req: Request, res: Response) => {
+    const response = await Onboarding.register(req);
+    return sendResponse(res, response);
+});
+
+const elogin = asyncHandler(async (req: Request, res: Response) => {
+    const response = await Onboarding.elogin(req,res);
+    return sendResponse(res, response);
+});
+
+const refreshToken = asyncHandler(async (req: Request, res: Response) => {
+    const response = await Onboarding.refreshToken(req,res);
+    return sendResponse(res, response); 
+});
+
 export default {
     login,
     sendOtp,
@@ -57,5 +72,8 @@ export default {
     update,
     getProfile,
     sendOtpToVerify,
-    verifyOtpToVerify
+    verifyOtpToVerify,
+    register,
+    elogin,
+    refreshToken
 };

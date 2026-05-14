@@ -34,6 +34,12 @@ export const getToken = (payload: object, role: number, rememberMe = false) => {
   return jwt.sign({ ...payload, role }, secret, { expiresIn: rememberMe ? "30d" : "7d" });
 };
 
+export const getAccessToken = (payload: object, role: number)=>{
+  const secret = getSecretForPlatform(role);
+  return jwt.sign({ ...payload, role }, secret, { expiresIn: "15m" });
+
+}
+
 export const verifyToken = (token: string, role: number): any => {
   try {
     const secret = getSecretForPlatform(role);

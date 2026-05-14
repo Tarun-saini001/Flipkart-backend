@@ -2,6 +2,7 @@ import { verifyEmailCode, verifyPhoneOtp } from "./otp";
 import {
     createErrorResponse,
     generateNumber,
+    getAccessToken,
     getToken,
 } from "@app/utils/common";
 import { OtpResponse, ValidateUserAuthResponse } from "@app/types/others";
@@ -121,6 +122,38 @@ export const createUserSession = async (
             { _id: session.id, userId: user._id, jti: session.jti, isForget },
             sessionType,
             rememberMe
+        ),
+        tokenType: "Bearer",
+    };
+};
+
+
+export const EcreateUserSession = async (
+    user: any,
+    body: any,
+    role: number,
+  
+) => {
+    const sessionType = sessionRole(role);
+
+    const sessionData = {
+        deviceType: body.deviceType,
+        deviceToken: body.deviceToken,
+        userId: user._id,
+        role,
+        jti: generateNumber(20),
+    };
+
+    const session = await Session.create(sessionData);
+
+    const userObj = user.toObject ? user.toObject() : user;
+    const { password, __v, ...safeUser } = userObj;
+
+    return {
+        ...safeUser,
+        accessToken: getAccessToken(
+            { _id: session.id, userId: user._id, jti: session.jti },
+            sessionType
         ),
         tokenType: "Bearer",
     };

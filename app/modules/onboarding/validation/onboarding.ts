@@ -14,7 +14,7 @@ export const sendOtp = z
     otpType: z.nativeEnum(OTP_FOR),
     phone: z.string().regex(/^[0-9]+$/).min(8).max(15).optional(),
     email: z.string().email("Please Enter a valid email").optional(),
-    name: z.string(),
+    name: z.string().optional(),
     countryCode: z
       .string()
       .regex(/^\+\d{1,3}$/)
@@ -154,4 +154,29 @@ export const changePasswordSchema = z.object({
 export type ChangePasswordSchemaType = z.infer<typeof changePasswordSchema>;
 
 
+export const register = z
+  .object({
+    name: z
+      .string()
+      .min(2, "Name must be at least 2 characters")
+      .max(20, "Name is too long"),
+
+    email: z
+      .string()
+      .email("Please Enter a valid email"),
+
+    password: z
+      .string()
+      .min(6, "Password must be at least 6 characters"),
+
+    confirmPassword: z
+      .string()
+      .min(6, "Confirm password must be at least 6 characters"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"], 
+  });
+
+export type RegisterType = z.infer<typeof register>;
 

@@ -14,30 +14,34 @@ import helmet from "helmet";
 import { decryptInput } from "./utils/encryption";
 import { errorHandler } from "./middleware/error";
 import { seedData } from "./utils/seed";
+import cookieParser from "cookie-parser"
+import { credential } from "firebase-admin";
 // import { setupSwagger } from "docs/swagger";
 
 
 const app = express();
 
 const corsOptions = {
-  origin: process.env.ALLOW_ORIGIN || "*",
+  origin: process.env.ALLOW_ORIGIN ,
+  credentials:true
 };
 
-const rateLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000,
-  max: 1000,
-  message: "Rate limit exceeded, please try again after 1 minutes",
-  skip: (req: express.Request) => {
-    if (req.url.includes("/swagger") || req.url.includes("/favicon")) {
-      return true;
-    } else {
-      return false;
-    }
-  },
-});
+// const rateLimiter = rateLimit({
+//   windowMs: 1 * 60 * 1000,
+//   max: 1000,
+//   message: "Rate limit exceeded, please try again after 1 minutes",
+//   skip: (req: express.Request) => {
+//     if (req.url.includes("/swagger") || req.url.includes("/favicon")) {
+//       return true;
+//     } else {
+//       return false;
+//     }
+//   },
+// });
 
+app.use(cookieParser());
 app.use(helmet());//for secure methods
-app.use(rateLimiter);
+// app.use(rateLimiter);
 app.use(checkPortal);//identify  admin request or user request
 app.use(cors(corsOptions));
 app.use(express.json());

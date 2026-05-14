@@ -13,6 +13,7 @@ const userSchema = new Schema(
                 countryCode: { type: String },
                 phone: { type: String },
                 password: { type: String },
+                confirmPassword: {type: String},
                 socialId: { type: String },
                 guestId:{type:String},
                 socialProvider: { type: String, enum: Object.values(SOCIAL_LOGIN) },

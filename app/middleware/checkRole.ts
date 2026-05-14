@@ -8,9 +8,10 @@ export const verify =
   (...roles: number[]) =>
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const token = String(req.headers.authorization || "")
-          .replace(/bearer|jwt|Guest/i, "")
-          .trim();
+        const token = req.cookies?.accessToken ||
+          String(req.headers.authorization || "")
+            .replace(/bearer|jwt|Guest/i, "")
+            .trim();
 
         if (!token) {
           return res.status(401).send({

@@ -4,6 +4,7 @@ import { FIELDS_TYPES } from "@app/config/constants";
 const productSchema = new mongoose.Schema({
   brandId: { type:  mongoose.Schema.Types.ObjectId, ref: "brands" },
   categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "categories" },
+  image:{type: String},
   name: { type: String, trim: true },
   description: { type: String },
   color: { type: String },

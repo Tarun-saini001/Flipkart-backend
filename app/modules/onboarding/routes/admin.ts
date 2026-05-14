@@ -5,6 +5,7 @@ import {
     verifyOtp,
     changePassword,
     updateProfile,
+    register,
 } from "../validation/onboarding";
 import Validator from "@app/utils/validateRequest";
 import { USER_TYPES } from "@app/config/constants";
@@ -42,5 +43,8 @@ router.put("/update", verify(USER_TYPES.ADMIN), Validator(updateProfile), Onboar
 router.post("/change-password", verify(USER_TYPES.ADMIN), Validator(changePassword), Onboarding.changePassword);
 router.get("/", verify(USER_TYPES.ADMIN), Onboarding.getProfile);
 router.get("/logout", verify(USER_TYPES.ADMIN), Onboarding.logout);
+router.post("/register",Validator(register),Onboarding.register)
+router.post("/elogin",Validator(login),Onboarding.elogin)
+router.post("/refreshToken", Onboarding.refreshToken)
 
 export default router;

@@ -4,7 +4,10 @@ import { Request, Response } from "express";
 import { sendResponse } from "@app/utils/common";
 
 const addCategory = asyncHandler(async (req: Request, res: Response) => {
+    console.log("reach");
     const response = await categoryService.addCategory(req);
+    console.log("reach1");
+
     return sendResponse(res, response);
 })
 

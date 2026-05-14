@@ -67,5 +67,6 @@
   "FAQ_FETCHED_SUCCESSFULLY": "FAQ fetched successfully",
   "FAQ_UPDATED_SUCCESSFULLY": "FAQ updated successfully",
   "FAQ_DELETED_SUCCESSFULLY": "FAQ deleted successfully",
-  "USER_CREATED_SUCCESSFULLY": "User created successfully"
+  "USER_CREATED_SUCCESSFULLY": "User created successfully",
+  "TOKEN_REFRESHED_SUCCESSFULLY":"Token refreshed successfully"
 }

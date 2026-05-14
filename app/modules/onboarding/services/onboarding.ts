@@ -12,6 +12,7 @@ import {
     buildUserQuery,
     checkUserExists,
     createUserSession,
+    EcreateUserSession,
     getRoleFromHeaders,
     validateUserAuth,
     verifyOtpCode,
@@ -22,8 +23,8 @@ import { FORGOT_PASSWORD_WITH, OTP_FOR, RESPONSE_STATUS, USER_STATUS, ROLES } fr
 import User from "../models/user";
 import Otp from "../models/otp";
 import Session from "../models/session";
-import { ChangePasswordType, LoginType, SendOtpType, SocialLoginType, UpdateProfileType, VerifyOtpType } from "../validation/onboarding";
-import { Request } from "express";
+import { ChangePasswordType, LoginType, RegisterType, SendOtpType, SocialLoginType, UpdateProfileType, VerifyOtpType } from "../validation/onboarding";
+import { Request, Response } from "express";
 import { ValidateUserAuthResponse } from "@app/types/others";
 import { sendMail } from "@app/utils/mail";
 
@@ -202,7 +203,8 @@ export const Onboarding = {
             token: result.token,
             tokenType: result.tokenType,
             name: user.fullName || user.name,
-            email: user.email
+            email: user.email,
+            role: role
         }, req.t("OTP_VERIFIED_SUCCESSFULLY"));
     },
 
@@ -354,6 +356,7 @@ export const Onboarding = {
         const body: LoginType = req.body;
         // 
         const role = await getUserRole(body.email);
+        console.log('role: ', role);
         if (!role) {
             return createErrorResponse(
                 RESPONSE_STATUS.RECORD_NOT_FOUND,
@@ -366,6 +369,7 @@ export const Onboarding = {
             isDeleted: false,
             role: role,
         }).populate("permission");
+        console.log('user: ', user);
 
         if (!user) {
             return createErrorResponse(
@@ -556,7 +560,205 @@ export const Onboarding = {
             userRecord || {},
             req.t("PROFILE_FETCHED_SUCCESSFULLY"),
         );
-    }
+    },
+
+    register: async (req: Request) => {
+        const body: RegisterType = req.body;
+
+        if (!body) {
+            return createErrorResponse(
+                RESPONSE_STATUS.BAD_REQUEST,
+                req.t("MISSING_BODY_IN_REQUEST")
+            );
+        }
+
+        const { name, email, password, confirmPassword } = body;
+
+        // check if user already exists
+        const existingUser = await User.findOne({
+            email,
+            isDeleted: false,
+        });
+
+        if (existingUser) {
+            return createErrorResponse(
+                RESPONSE_STATUS.BAD_REQUEST,
+                req.t("ACCOUNT_ALREADY_EXISTS")
+            );
+        }
+
+
+        const hashedPassword = await hashPassword(password);
+        const hashedConfirmPassword = await hashPassword(confirmPassword);
+        // Create user
+        const user = await User.create({
+            fullName: name,
+            email,
+            password: hashedPassword,
+            confirmPassword: hashedConfirmPassword,
+            role: ROLES.USER,
+            isEmailVerified: true,
+            isPasswordSet: true,
+        });
+
+
+        return createSuccessResponse(
+            {},
+            req.t("REGISTER_SUCCESSFULLY")
+        );
+    },
+
+    elogin: async (req: Request, res: Response) => {
+        const body: LoginType = req.body;
+        // 
+        const role = await getUserRole(body.email);
+        console.log('role: ', role);
+        if (!role) {
+            return createErrorResponse(
+                RESPONSE_STATUS.RECORD_NOT_FOUND,
+                req.t("ACCOUNT_NOT_FOUND"),
+            );
+        }
+        const user = await User.findOne({
+            email: body.email,
+            isEmailVerified: true,
+            isDeleted: false,
+            role: role,
+        }).populate("permission");
+        console.log('user: ', user);
+
+        if (!user) {
+            return createErrorResponse(
+                RESPONSE_STATUS.RECORD_NOT_FOUND,
+                req.t("ACCOUNT_NOT_FOUND"),
+            );
+        }
+
+        if (!user.password || !user.isPasswordSet) {
+            return createErrorResponse(
+                RESPONSE_STATUS.RECORD_NOT_FOUND,
+                req.t("PASSWORD_NOT_SET"),
+            );
+        }
+
+        if (!body?.password) {
+            return createErrorResponse(
+                RESPONSE_STATUS.RECORD_NOT_FOUND,
+                req.t("INVALID_INPUT"),
+            );
+        }
+
+        const isMatch = await comparePassword(body?.password, user.password);
+        if (!isMatch) {
+            return createErrorResponse(
+                RESPONSE_STATUS.BAD_REQUEST,
+                req.t("INVALID_CREDENTIALS"),
+            );
+        }
+
+        if (user.isBlocked) {
+            return createErrorResponse(
+                RESPONSE_STATUS.BAD_REQUEST,
+                req.t("ACCOUNT_BLOCKED"),
+            );
+        }
+
+        if ((user.role === ROLES.BUSINESS) && user.status === USER_STATUS.PENDING && user.isProfileComplete === true) {
+            return createErrorResponse(
+                RESPONSE_STATUS.BAD_REQUEST,
+                req.t("ACCOUNT_NOT_VERIFIED"),
+            );
+        }
+        const refresh = await createUserSession(user, body, role, false, body.rememberMe);
+        const { token } = refresh;
+        const access = await EcreateUserSession(user, body, role)
+        const { accessToken } = access;
+
+        const isProd = process.env.NODE_ENV === "prod";
+        console.log('isProd: ', isProd);
+
+        res.cookie("accessToken", accessToken, {
+            httpOnly: true,
+            secure: isProd,
+            sameSite: isProd ? "none" : "lax",
+            maxAge: 15 * 60 * 1000, // 15 min
+        });
+
+        res.cookie("refreshToken", token, {
+            httpOnly: true,
+            secure: isProd,
+            sameSite: isProd ? "none" : "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        });
+
+
+        return createSuccessResponse({
+            fullName: user.fullName,
+            email: user.email,
+            role: user.role
+        }, req.t("LOGIN_SUCCESSFULLY"));
+    },
+
+    refreshToken: async (req: Request, res: Response) => {
+        try {
+            console.log("hit");
+            const refreshToken = req.cookies?.refreshToken;
+
+            if (!refreshToken) {
+                return createErrorResponse(
+                    RESPONSE_STATUS.UNAUTHORIZED,
+                    req.t("UNAUTHORIZED")
+                );
+            }
+
+            // check session exists in DB
+            const session = await Session.findOne({ token: refreshToken });
+
+            if (!session) {
+                return createErrorResponse(
+                    RESPONSE_STATUS.UNAUTHORIZED,
+                    req.t("INVALID_TOKEN")
+                );
+            }
+
+            // find user
+            const user = await User.findById(session.userId).populate("permission");
+
+            if (!user || user.isDeleted || user.isBlocked) {
+                return createErrorResponse(
+                    RESPONSE_STATUS.UNAUTHORIZED,
+                    req.t("ACCOUNT_NOT_FOUND")
+                );
+            }
+
+            // generating new access token
+            const access = await EcreateUserSession(user, {}, user.role);
+            const { accessToken } = access;
+
+
+            const isProd = process.env.NODE_ENV === "prod";
+
+            res.cookie("accessToken", accessToken, {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: isProd ? "none" : "lax",
+                maxAge: 15 * 60 * 1000, // 15 min
+            });
+
+            return createSuccessResponse(
+                {},
+                req.t("TOKEN_REFRESHED_SUCCESSFULLY")
+            );
+
+        } catch (error) {
+            console.log("inside catch");
+            console.error("Refresh token error:", error);
+            return createErrorResponse(
+                RESPONSE_STATUS.INTERNAL_SERVER_ERROR,
+                req.t("SOMETHING_WENT_WRONG")
+            );
+        }
+    },
 };
 
 export default Onboarding;
